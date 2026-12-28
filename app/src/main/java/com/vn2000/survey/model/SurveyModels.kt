@@ -1,6 +1,7 @@
 package com.vn2000.survey.model
 
 import android.content.Context
+import android.graphics.Color
 import com.vn2000.survey.geo.Vn2000Params
 import com.vn2000.survey.geo.Wgs84Coord
 import org.json.JSONArray
@@ -34,14 +35,37 @@ data class SurveyTrack(
     val name: String,
     val points: List<TrackPoint>,
     val isPolygon: Boolean = false,
+    val colorInt: Int = Color.parseColor("#76FF03"),
     val timestamp: Long = System.currentTimeMillis()
 )
 
-data class ImportedLayer(
+data class StyledImportedPoint(
+    val point: SurveyPoint,
+    val colorInt: Int = Color.parseColor("#00E5FF")
+)
+
+data class StyledImportedLine(
     val name: String,
-    val points: List<SurveyPoint>,
-    val lines: List<List<Wgs84Coord>>,
-    val polygons: List<List<Wgs84Coord>>
+    val coords: List<Wgs84Coord>,
+    val colorInt: Int = Color.parseColor("#00E5FF"),
+    val strokeWidth: Float = 5f
+)
+
+data class StyledImportedPolygon(
+    val name: String,
+    val coords: List<Wgs84Coord>,
+    val strokeColorInt: Int = Color.parseColor("#00E5FF"),
+    val fillColorInt: Int = Color.argb(65, 0, 176, 255),
+    val strokeWidth: Float = 4f
+)
+
+data class ImportedLayer(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val points: List<StyledImportedPoint>,
+    val lines: List<StyledImportedLine>,
+    val polygons: List<StyledImportedPolygon>,
+    var visible: Boolean = true
 )
 
 data class TrackingConfig(
@@ -52,8 +76,24 @@ data class TrackingConfig(
 
 data class ContourConfig(
     val enabled: Boolean = false,
-    val sourceIndex: Int = 0, // 0 = OpenTopoMap, 1 = Google Terrain
-    val opacityPercent: Int = 50 // 30..100
+    val sourceIndex: Int = 0,
+    val opacityPercent: Int = 50
+)
+
+data class CameraConfig(
+    val quickAutoSave: Boolean = true,
+    val prefix: String = "KhaoSat",
+    val defaultNote: String = "",
+    val defaultLocation: String = "Lai Châu",
+    val autoFetchAddress: Boolean = true,
+    val autoCreatePoint: Boolean = true
+)
+
+data class AppUiConfig(
+    val keepScreenOn: Boolean = true,
+    val showKmzLabels: Boolean = true,
+    val showKmzPoints: Boolean = true,
+    val autoFollowTracking: Boolean = true
 )
 
 object SurveyStorage {
@@ -128,15 +168,46 @@ object SurveyStorage {
         )
     }
 
-    fun savePhotoPrefix(ctx: Context, prefix: String) {
+    fun saveCameraConfig(ctx: Context, cfg: CameraConfig) {
         ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-            .putString("photoPrefix", prefix)
+            .putBoolean("camQuickAutoSave", cfg.quickAutoSave)
+            .putString("photoPrefix", cfg.prefix)
+            .putString("camDefaultNote", cfg.defaultNote)
+            .putString("lastLocationText", cfg.defaultLocation)
+            .putBoolean("camAutoAddress", cfg.autoFetchAddress)
+            .putBoolean("camAutoPoint", cfg.autoCreatePoint)
             .apply()
     }
 
-    fun loadPhotoPrefix(ctx: Context): String {
-        return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString("photoPrefix", "KhaoSat") ?: "KhaoSat"
+    fun loadCameraConfig(ctx: Context): CameraConfig {
+        val sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        return CameraConfig(
+            quickAutoSave = sp.getBoolean("camQuickAutoSave", true),
+            prefix = sp.getString("photoPrefix", "KhaoSat") ?: "KhaoSat",
+            defaultNote = sp.getString("camDefaultNote", "") ?: "",
+            defaultLocation = sp.getString("lastLocationText", "Lai Châu") ?: "Lai Châu",
+            autoFetchAddress = sp.getBoolean("camAutoAddress", true),
+            autoCreatePoint = sp.getBoolean("camAutoPoint", true)
+        )
+    }
+
+    fun saveUiConfig(ctx: Context, cfg: AppUiConfig) {
+        ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean("keepScreenOn", cfg.keepScreenOn)
+            .putBoolean("showKmzLabels", cfg.showKmzLabels)
+            .putBoolean("showKmzPoints", cfg.showKmzPoints)
+            .putBoolean("autoFollowTracking", cfg.autoFollowTracking)
+            .apply()
+    }
+
+    fun loadUiConfig(ctx: Context): AppUiConfig {
+        val sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        return AppUiConfig(
+            keepScreenOn = sp.getBoolean("keepScreenOn", true),
+            showKmzLabels = sp.getBoolean("showKmzLabels", true),
+            showKmzPoints = sp.getBoolean("showKmzPoints", true),
+            autoFollowTracking = sp.getBoolean("autoFollowTracking", true)
+        )
     }
 
     fun nextPhotoSequence(ctx: Context, prefix: String): Int {
@@ -147,23 +218,12 @@ object SurveyStorage {
         return next
     }
 
-    fun saveLastManualLocation(ctx: Context, locText: String) {
-        ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-            .putString("lastLocationText", locText)
-            .apply()
-    }
-
-    fun loadLastManualLocation(ctx: Context): String {
-        return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString("lastLocationText", "Lai Châu") ?: "Lai Châu"
-    }
-
     fun saveMapType(ctx: Context, index: Int) {
         ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putInt("mapType", index).apply()
     }
 
     fun loadMapType(ctx: Context): Int {
-        return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getInt("mapType", 1) // Default: Google Hybrid
+        return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getInt("mapType", 1)
     }
 
     fun saveData(ctx: Context, points: List<SurveyPoint>, tracks: List<SurveyTrack>) {
@@ -199,6 +259,7 @@ object SurveyStorage {
                 put("id", t.id)
                 put("name", t.name)
                 put("isPoly", t.isPolygon)
+                put("color", t.colorInt)
                 put("ts", t.timestamp)
                 put("pts", tpArr)
             })
@@ -259,6 +320,7 @@ object SurveyStorage {
                             name = o.optString("name", "Tuyen_${i + 1}"),
                             points = tps,
                             isPolygon = o.optBoolean("isPoly", false),
+                            colorInt = o.optInt("color", Color.parseColor("#76FF03")),
                             timestamp = o.optLong("ts", System.currentTimeMillis())
                         )
                     )

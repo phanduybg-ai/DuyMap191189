@@ -154,6 +154,7 @@ class TrackingService : Service() {
                     return
                 }
                 if (loc.hasAccuracy() && loc.accuracy > config.maxAccuracyMeters && TrackingState.points.isNotEmpty()) {
+                    TrackingState.notifyListeners()
                     return
                 }
                 val lastPt = TrackingState.points.lastOrNull()
@@ -171,6 +172,8 @@ class TrackingService : Service() {
                             TrackPoint(loc.latitude, loc.longitude, loc.altitude, loc.accuracy, System.currentTimeMillis())
                         )
                         updateNotification()
+                        TrackingState.notifyListeners()
+                    } else {
                         TrackingState.notifyListeners()
                     }
                 }

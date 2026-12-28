@@ -1,9 +1,13 @@
 package com.vn2000.survey.io
 
+import android.graphics.Color
 import com.vn2000.survey.geo.Vn2000Params
 import com.vn2000.survey.geo.Vn2000Projection
 import com.vn2000.survey.geo.Wgs84Coord
 import com.vn2000.survey.model.ImportedLayer
+import com.vn2000.survey.model.StyledImportedLine
+import com.vn2000.survey.model.StyledImportedPoint
+import com.vn2000.survey.model.StyledImportedPolygon
 import com.vn2000.survey.model.SurveyPoint
 import com.vn2000.survey.model.SurveyTrack
 import org.xmlpull.v1.XmlPullParser
@@ -36,6 +40,41 @@ object FormatHandlers {
     private fun fromCadXY(cadX: Double, cadY: Double, params: Vn2000Params): Pair<Double, Double> {
         return if (params.cadSwapXY) Pair(cadY, cadX) else Pair(cadX, cadY)
     }
+
+    // KML color is aabbggrr -> Android ARGB is aarrggbb
+    fun parseKmlColor(rawHex: String?, defaultColor: Int): Int {
+        if (rawHex.isNullOrBlank()) return defaultColor
+        val hex = rawHex.trim().removePrefix("#")
+        return try {
+            when (hex.length) {
+                8 -> {
+                    val a = hex.substring(0, 2).toInt(16)
+                    val b = hex.substring(2, 4).toInt(16)
+                    val g = hex.substring(4, 6).toInt(16)
+                    val r = hex.substring(6, 8).toInt(16)
+                    Color.argb(a, r, g, b)
+                }
+                6 -> {
+                    val b = hex.substring(0, 2).toInt(16)
+                    val g = hex.substring(2, 4).toInt(16)
+                    val r = hex.substring(4, 6).toInt(16)
+                    Color.argb(255, r, g, b)
+                }
+                else -> defaultColor
+            }
+        } catch (_: Exception) {
+            defaultColor
+        }
+    }
+
+    private data class KmlStyleDef(
+        var lineColor: Int? = null,
+        var lineWidth: Float? = null,
+        var polyColor: Int? = null,
+        var polyFill: Boolean = true,
+        var polyOutline: Boolean = true,
+        var iconColor: Int? = null
+    )
 
     // ==================== EXPORT DXF (AutoCAD R12 AC1009) ====================
     fun exportDxf(
@@ -122,22 +161,37 @@ object FormatHandlers {
         return s.map { map[it] ?: if (it.code in 32..126) it else '_' }.joinToString("")
     }
 
+    private fun aciToColor(aci: Int): Int = when (aci) {
+        1 -> Color.RED
+        2 -> Color.YELLOW
+        3 -> Color.GREEN
+        4 -> Color.CYAN
+        5 -> Color.parseColor("#2979FF")
+        6 -> Color.MAGENTA
+        7 -> Color.WHITE
+        8, 9 -> Color.LTGRAY
+        30, 40 -> Color.parseColor("#FF9100")
+        else -> Color.parseColor("#00E5FF")
+    }
+
     // ==================== IMPORT DXF ====================
     fun importDxf(input: InputStream, params: Vn2000Params, layerName: String): ImportedLayer {
-        val points = mutableListOf<SurveyPoint>()
-        val lines = mutableListOf<List<Wgs84Coord>>()
-        val polygons = mutableListOf<List<Wgs84Coord>>()
+        val points = mutableListOf<StyledImportedPoint>()
+        val lines = mutableListOf<StyledImportedLine>()
+        val polygons = mutableListOf<StyledImportedPolygon>()
 
         val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
         var inEntities = false
         var currentEntity = ""
         var inPolyline = false
         var polyClosed = false
+        var polyColor = Color.parseColor("#00E5FF")
         val polyVerts = mutableListOf<Wgs84Coord>()
 
         var x1 = Double.NaN; var y1 = Double.NaN; var z1 = 0.0
         var x2 = Double.NaN; var y2 = Double.NaN; var z2 = 0.0
         var textStr = ""
+        var entColor = Color.parseColor("#00E5FF")
         var lwClosed = false
         val lwVerts = mutableListOf<Wgs84Coord>()
         var lwCurX = Double.NaN
@@ -153,36 +207,39 @@ object FormatHandlers {
             when (currentEntity) {
                 "POINT" -> {
                     convertCad(x1, y1, z1)?.let { w ->
-                        points.add(SurveyPoint(name = "DXF_${points.size + 1}", lat = w.lat, lon = w.lon, alt = w.alt))
+                        points.add(StyledImportedPoint(SurveyPoint(name = "DXF_${points.size + 1}", lat = w.lat, lon = w.lon, alt = w.alt), entColor))
                     }
                 }
                 "TEXT", "MTEXT" -> {
                     if (textStr.isNotBlank()) {
                         convertCad(x1, y1, z1)?.let { w ->
-                            points.add(SurveyPoint(name = textStr.trim(), lat = w.lat, lon = w.lon, alt = w.alt))
+                            points.add(StyledImportedPoint(SurveyPoint(name = textStr.trim(), lat = w.lat, lon = w.lon, alt = w.alt), entColor))
                         }
                     }
                 }
                 "LINE" -> {
                     val p1 = convertCad(x1, y1, z1)
                     val p2 = convertCad(x2, y2, z2)
-                    if (p1 != null && p2 != null) lines.add(listOf(p1, p2))
+                    if (p1 != null && p2 != null) lines.add(StyledImportedLine("LINE_${lines.size + 1}", listOf(p1, p2), entColor, 4.5f))
                 }
                 "LWPOLYLINE" -> {
                     if (lwVerts.size >= 2) {
-                        if (lwClosed && lwVerts.size >= 3) polygons.add(lwVerts.toList())
-                        else lines.add(lwVerts.toList())
+                        if (lwClosed && lwVerts.size >= 3) {
+                            val fill = Color.argb(55, Color.red(entColor), Color.green(entColor), Color.blue(entColor))
+                            polygons.add(StyledImportedPolygon("POLY_${polygons.size + 1}", lwVerts.toList(), entColor, fill, 4.5f))
+                        } else {
+                            lines.add(StyledImportedLine("PL_${lines.size + 1}", lwVerts.toList(), entColor, 4.5f))
+                        }
                     }
                 }
                 "VERTEX" -> {
-                    if (inPolyline) {
-                        convertCad(x1, y1, z1)?.let { polyVerts.add(it) }
-                    }
+                    if (inPolyline) convertCad(x1, y1, z1)?.let { polyVerts.add(it) }
                 }
             }
             x1 = Double.NaN; y1 = Double.NaN; z1 = 0.0
             x2 = Double.NaN; y2 = Double.NaN; z2 = 0.0
             textStr = ""
+            entColor = Color.parseColor("#00E5FF")
             lwClosed = false
             lwVerts.clear()
             lwCurX = Double.NaN
@@ -210,13 +267,18 @@ object FormatHandlers {
                     "POLYLINE" -> {
                         inPolyline = true
                         polyClosed = false
+                        polyColor = Color.parseColor("#00E5FF")
                         polyVerts.clear()
                         currentEntity = "POLYLINE"
                     }
                     "SEQEND" -> {
                         if (inPolyline && polyVerts.size >= 2) {
-                            if (polyClosed && polyVerts.size >= 3) polygons.add(polyVerts.toList())
-                            else lines.add(polyVerts.toList())
+                            if (polyClosed && polyVerts.size >= 3) {
+                                val fill = Color.argb(55, Color.red(polyColor), Color.green(polyColor), Color.blue(polyColor))
+                                polygons.add(StyledImportedPolygon("POLY_${polygons.size + 1}", polyVerts.toList(), polyColor, fill, 4.5f))
+                            } else {
+                                lines.add(StyledImportedLine("PL_${lines.size + 1}", polyVerts.toList(), polyColor, 4.5f))
+                            }
                         }
                         inPolyline = false
                         polyVerts.clear()
@@ -225,6 +287,11 @@ object FormatHandlers {
                     else -> currentEntity = value
                 }
                 continue
+            }
+
+            if (code == 62) {
+                val c = aciToColor(value.toIntOrNull() ?: 4)
+                if (currentEntity == "POLYLINE") polyColor = c else entColor = c
             }
 
             when (currentEntity) {
@@ -257,7 +324,7 @@ object FormatHandlers {
                 }
             }
         }
-        return ImportedLayer(layerName, points, lines, polygons)
+        return ImportedLayer(name = layerName, points = points, lines = lines, polygons = polygons)
     }
 
     // ==================== EXPORT KML & KMZ ====================
@@ -295,9 +362,7 @@ object FormatHandlers {
                 if (pt.note.isNotBlank()) desc.append("Ghi chú: ${escapeXml(pt.note)}<br/>")
                 if (forKmzPhotos && pt.photoPath.isNotBlank()) {
                     val f = File(pt.photoPath)
-                    if (f.exists()) {
-                        desc.append("<img src=\"files/${escapeXml(f.name)}\" width=\"340\"/>")
-                    }
+                    if (f.exists()) desc.append("<img src=\"files/${escapeXml(f.name)}\" width=\"340\"/>")
                 }
                 sb.append("    <Placemark>\n")
                 sb.append("      <name>${escapeXml(pt.name)}</name>\n")
@@ -369,7 +434,7 @@ object FormatHandlers {
         }
     }
 
-    // ==================== IMPORT KML & KMZ ====================
+    // ==================== IMPORT KML & KMZ (PRESERVING ORIGINAL GOOGLE EARTH COLORS) ====================
     fun importKmz(input: InputStream, layerName: String): ImportedLayer {
         ZipInputStream(input).use { zis ->
             var entry = zis.nextEntry
@@ -382,25 +447,142 @@ object FormatHandlers {
                 entry = zis.nextEntry
             }
         }
-        return ImportedLayer(layerName, emptyList(), emptyList(), emptyList())
+        return ImportedLayer(name = layerName, points = emptyList(), lines = emptyList(), polygons = emptyList())
     }
 
     fun importKml(input: InputStream, layerName: String): ImportedLayer {
-        val points = mutableListOf<SurveyPoint>()
-        val lines = mutableListOf<List<Wgs84Coord>>()
-        val polygons = mutableListOf<List<Wgs84Coord>>()
+        val rawBytes = input.readBytes()
+        val styles = mutableMapOf<String, KmlStyleDef>()
+        val styleMaps = mutableMapOf<String, String>()
+
+        // Pass 1: Collect <Style id="..."> and <StyleMap id="...">
+        run {
+            val factory = XmlPullParserFactory.newInstance()
+            factory.isNamespaceAware = false
+            val parser = factory.newPullParser()
+            parser.setInput(ByteArrayInputStream(rawBytes), "UTF-8")
+
+            var currentStyleId: String? = null
+            var currentStyle: KmlStyleDef? = null
+            var inLineStyle = false
+            var inPolyStyle = false
+            var inIconStyle = false
+
+            var currentStyleMapId: String? = null
+            var inPair = false
+            var pairKey = ""
+            var currentTag = ""
+
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                when (event) {
+                    XmlPullParser.START_TAG -> {
+                        val tag = parser.name.lowercase(Locale.US)
+                        currentTag = tag
+                        when (tag) {
+                            "style" -> {
+                                val id = parser.getAttributeValue(null, "id")
+                                if (!id.isNullOrBlank()) {
+                                    currentStyleId = id
+                                    currentStyle = KmlStyleDef()
+                                }
+                            }
+                            "linestyle" -> if (currentStyle != null) inLineStyle = true
+                            "polystyle" -> if (currentStyle != null) inPolyStyle = true
+                            "iconstyle" -> if (currentStyle != null) inIconStyle = true
+                            "stylemap" -> currentStyleMapId = parser.getAttributeValue(null, "id")
+                            "pair" -> {
+                                inPair = true
+                                pairKey = ""
+                            }
+                        }
+                    }
+                    XmlPullParser.TEXT -> {
+                        val txt = parser.text?.trim() ?: ""
+                        if (txt.isNotEmpty()) {
+                            if (currentStyle != null) {
+                                when {
+                                    inLineStyle && currentTag == "color" -> currentStyle!!.lineColor = parseKmlColor(txt, Color.YELLOW)
+                                    inLineStyle && currentTag == "width" -> currentStyle!!.lineWidth = txt.toFloatOrNull()
+                                    inPolyStyle && currentTag == "color" -> currentStyle!!.polyColor = parseKmlColor(txt, Color.argb(90, 0, 200, 255))
+                                    inPolyStyle && currentTag == "fill" -> currentStyle!!.polyFill = txt != "0"
+                                    inPolyStyle && currentTag == "outline" -> currentStyle!!.polyOutline = txt != "0"
+                                    inIconStyle && currentTag == "color" -> currentStyle!!.iconColor = parseKmlColor(txt, Color.YELLOW)
+                                }
+                            }
+                            if (currentStyleMapId != null && inPair) {
+                                if (currentTag == "key") pairKey = txt.lowercase(Locale.US)
+                                else if (currentTag == "styleurl" && (pairKey == "normal" || pairKey.isEmpty())) {
+                                    styleMaps[currentStyleMapId!!] = txt.removePrefix("#")
+                                }
+                            }
+                        }
+                    }
+                    XmlPullParser.END_TAG -> {
+                        val tag = parser.name.lowercase(Locale.US)
+                        when (tag) {
+                            "style" -> {
+                                if (currentStyleId != null && currentStyle != null) {
+                                    styles[currentStyleId!!] = currentStyle!!
+                                }
+                                currentStyleId = null
+                                currentStyle = null
+                            }
+                            "linestyle" -> inLineStyle = false
+                            "polystyle" -> inPolyStyle = false
+                            "iconstyle" -> inIconStyle = false
+                            "stylemap" -> currentStyleMapId = null
+                            "pair" -> inPair = false
+                        }
+                        currentTag = ""
+                    }
+                }
+                event = parser.next()
+            }
+        }
+
+        fun resolveStyle(styleUrl: String?, inlineStyle: KmlStyleDef?): KmlStyleDef {
+            val base = if (!styleUrl.isNullOrBlank()) {
+                val key = styleUrl.trim().removePrefix("#")
+                val mapped = styleMaps[key] ?: key
+                styles[mapped] ?: styles[key]
+            } else null
+
+            return KmlStyleDef(
+                lineColor = inlineStyle?.lineColor ?: base?.lineColor,
+                lineWidth = inlineStyle?.lineWidth ?: base?.lineWidth,
+                polyColor = inlineStyle?.polyColor ?: base?.polyColor,
+                polyFill = inlineStyle?.polyFill ?: base?.polyFill ?: true,
+                polyOutline = inlineStyle?.polyOutline ?: base?.polyOutline ?: true,
+                iconColor = inlineStyle?.iconColor ?: base?.iconColor
+            )
+        }
+
+        // Pass 2: Parse all <Placemark>
+        val points = mutableListOf<StyledImportedPoint>()
+        val lines = mutableListOf<StyledImportedLine>()
+        val polygons = mutableListOf<StyledImportedPolygon>()
 
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = false
         val parser = factory.newPullParser()
-        parser.setInput(input, "UTF-8")
+        parser.setInput(ByteArrayInputStream(rawBytes), "UTF-8")
 
         var inPlacemark = false
-        var currentName = ""
+        var pmName = ""
+        var pmStyleUrl = ""
+        var inlineStyle: KmlStyleDef? = null
+        var inInlineStyle = false
+        var inInlineLine = false
+        var inInlinePoly = false
+        var inInlineIcon = false
         var geomType = ""
         var currentTag = ""
-        var event = parser.eventType
+        var coordBuffer = StringBuilder()
+        var inCoordinates = false
+        val pendingGeoms = mutableListOf<Pair<String, List<Wgs84Coord>>>()
 
+        var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
                 XmlPullParser.START_TAG -> {
@@ -409,47 +591,129 @@ object FormatHandlers {
                     when (tag) {
                         "placemark" -> {
                             inPlacemark = true
-                            currentName = ""
+                            pmName = ""
+                            pmStyleUrl = ""
+                            inlineStyle = null
+                            inInlineStyle = false
                             geomType = ""
+                            pendingGeoms.clear()
                         }
+                        "style" -> if (inPlacemark) {
+                            inInlineStyle = true
+                            if (inlineStyle == null) inlineStyle = KmlStyleDef()
+                        }
+                        "linestyle" -> if (inInlineStyle) inInlineLine = true
+                        "polystyle" -> if (inInlineStyle) inInlinePoly = true
+                        "iconstyle" -> if (inInlineStyle) inInlineIcon = true
                         "point" -> if (inPlacemark) geomType = "point"
                         "linestring" -> if (inPlacemark) geomType = "line"
                         "polygon" -> if (inPlacemark) geomType = "polygon"
+                        "coordinates" -> if (inPlacemark) {
+                            inCoordinates = true
+                            coordBuffer = StringBuilder()
+                        }
                     }
                 }
                 XmlPullParser.TEXT -> {
                     val text = parser.text ?: ""
                     if (inPlacemark) {
-                        if (currentTag == "name" && currentName.isEmpty()) {
-                            currentName = text.trim()
-                        } else if (currentTag == "coordinates" && text.isNotBlank()) {
-                            val coords = parseKmlCoords(text)
-                            when (geomType) {
-                                "point" -> coords.firstOrNull()?.let { c ->
-                                    points.add(
-                                        SurveyPoint(
-                                            name = currentName.ifBlank { "KML_${points.size + 1}" },
-                                            lat = c.lat,
-                                            lon = c.lon,
-                                            alt = c.alt
-                                        )
-                                    )
+                        if (inCoordinates) {
+                            coordBuffer.append(text)
+                        } else if (inInlineStyle && inlineStyle != null) {
+                            val t = text.trim()
+                            if (t.isNotEmpty()) {
+                                when {
+                                    inInlineLine && currentTag == "color" -> inlineStyle!!.lineColor = parseKmlColor(t, Color.YELLOW)
+                                    inInlineLine && currentTag == "width" -> inlineStyle!!.lineWidth = t.toFloatOrNull()
+                                    inInlinePoly && currentTag == "color" -> inlineStyle!!.polyColor = parseKmlColor(t, Color.argb(90, 0, 200, 255))
+                                    inInlinePoly && currentTag == "fill" -> inlineStyle!!.polyFill = t != "0"
+                                    inInlinePoly && currentTag == "outline" -> inlineStyle!!.polyOutline = t != "0"
+                                    inInlineIcon && currentTag == "color" -> inlineStyle!!.iconColor = parseKmlColor(t, Color.YELLOW)
                                 }
-                                "line" -> if (coords.size >= 2) lines.add(coords)
-                                "polygon" -> if (coords.size >= 3) polygons.add(coords)
+                            }
+                        } else {
+                            val t = text.trim()
+                            if (t.isNotEmpty()) {
+                                if (currentTag == "name" && pmName.isEmpty()) pmName = t
+                                else if (currentTag == "styleurl" && pmStyleUrl.isEmpty()) pmStyleUrl = t
                             }
                         }
                     }
                 }
                 XmlPullParser.END_TAG -> {
                     val tag = parser.name.lowercase(Locale.US)
-                    if (tag == "placemark") inPlacemark = false
+                    when (tag) {
+                        "coordinates" -> {
+                            if (inCoordinates) {
+                                val parsed = parseKmlCoords(coordBuffer.toString())
+                                if (parsed.isNotEmpty() && geomType.isNotEmpty()) {
+                                    pendingGeoms.add(geomType to parsed)
+                                }
+                                inCoordinates = false
+                            }
+                        }
+                        "style" -> inInlineStyle = false
+                        "linestyle" -> inInlineLine = false
+                        "polystyle" -> inInlinePoly = false
+                        "iconstyle" -> inInlineIcon = false
+                        "placemark" -> {
+                            val st = resolveStyle(pmStyleUrl, inlineStyle)
+                            val lineCol = st.lineColor ?: Color.parseColor("#FFEB3B")
+                            val lineW = ((st.lineWidth ?: 2.0f) * 2.2f).coerceIn(2.5f, 12f)
+                            val polyCol = st.polyColor ?: Color.argb(75, Color.red(lineCol), Color.green(lineCol), Color.blue(lineCol))
+                            val finalPolyFill = if (st.polyFill) polyCol else Color.TRANSPARENT
+                            val finalPolyStroke = if (st.polyOutline) lineCol else Color.TRANSPARENT
+                            val ptCol = st.iconColor ?: st.lineColor ?: Color.parseColor("#FFD54F")
+
+                            for ((gType, coords) in pendingGeoms) {
+                                when (gType) {
+                                    "point" -> coords.firstOrNull()?.let { c ->
+                                        points.add(
+                                            StyledImportedPoint(
+                                                SurveyPoint(
+                                                    name = pmName.ifBlank { "KML_${points.size + 1}" },
+                                                    lat = c.lat,
+                                                    lon = c.lon,
+                                                    alt = c.alt
+                                                ),
+                                                colorInt = ptCol
+                                            )
+                                        )
+                                    }
+                                    "line" -> if (coords.size >= 2) {
+                                        lines.add(
+                                            StyledImportedLine(
+                                                name = pmName.ifBlank { "Tuyen_KML_${lines.size + 1}" },
+                                                coords = coords,
+                                                colorInt = lineCol,
+                                                strokeWidth = lineW
+                                            )
+                                        )
+                                    }
+                                    "polygon" -> if (coords.size >= 3) {
+                                        polygons.add(
+                                            StyledImportedPolygon(
+                                                name = pmName.ifBlank { "Vung_KML_${polygons.size + 1}" },
+                                                coords = coords,
+                                                strokeColorInt = finalPolyStroke,
+                                                fillColorInt = finalPolyFill,
+                                                strokeWidth = lineW
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            inPlacemark = false
+                            pendingGeoms.clear()
+                        }
+                    }
                     currentTag = ""
                 }
             }
             event = parser.next()
         }
-        return ImportedLayer(layerName, points, lines, polygons)
+
+        return ImportedLayer(name = layerName, points = points, lines = lines, polygons = polygons)
     }
 
     private fun parseKmlCoords(raw: String): List<Wgs84Coord> {
@@ -461,15 +725,13 @@ object FormatHandlers {
                 val lon = parts[0].toDoubleOrNull()
                 val lat = parts[1].toDoubleOrNull()
                 val alt = if (parts.size >= 3) parts[2].toDoubleOrNull() ?: 0.0 else 0.0
-                if (lat != null && lon != null) {
-                    out.add(Wgs84Coord(lat, lon, alt))
-                }
+                if (lat != null && lon != null) out.add(Wgs84Coord(lat, lon, alt))
             }
         }
         return out
     }
 
-    // ==================== EXPORT & IMPORT CSV (UTF-8 BOM for Excel) ====================
+    // ==================== EXPORT & IMPORT CSV ====================
     fun exportCsv(
         points: List<SurveyPoint>,
         tracks: List<SurveyTrack>,
@@ -502,7 +764,7 @@ object FormatHandlers {
     }
 
     fun importCsv(input: InputStream, params: Vn2000Params, layerName: String): ImportedLayer {
-        val points = mutableListOf<SurveyPoint>()
+        val points = mutableListOf<StyledImportedPoint>()
         val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
         while (true) {
             val raw = reader.readLine() ?: break
@@ -533,12 +795,10 @@ object FormatHandlers {
                 }
             }
             if (found != null) {
-                if (name.equals("Diem", true) && cols.size > 2 && cols[2].isNotBlank()) {
-                    name = cols[2]
-                }
-                points.add(SurveyPoint(name = name, lat = found.lat, lon = found.lon, alt = found.alt))
+                if (name.equals("Diem", true) && cols.size > 2 && cols[2].isNotBlank()) name = cols[2]
+                points.add(StyledImportedPoint(SurveyPoint(name = name, lat = found.lat, lon = found.lon, alt = found.alt), Color.parseColor("#00E5FF")))
             }
         }
-        return ImportedLayer(layerName, points, emptyList(), emptyList())
+        return ImportedLayer(name = layerName, points = points, lines = emptyList(), polygons = emptyList())
     }
 }

@@ -35,7 +35,7 @@
         android:layout_marginEnd="8dp"
         android:background="@drawable/bg_hud_card"
         android:orientation="vertical"
-        android:padding="10dp"
+        android:padding="9dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -55,21 +55,21 @@
                 android:maxLines="1"
                 android:text="VN-2000 | Lai Châu 103°00' (3°)"
                 android:textColor="#FFD54F"
-                android:textSize="12sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvCoordSourceToggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="#0D47A1"
+                android:background="#E65100"
                 android:paddingStart="8dp"
                 android:paddingTop="2dp"
                 android:paddingEnd="8dp"
                 android:paddingBottom="2dp"
-                android:text="NGUỒN: GPS"
+                android:text="NGUỒN: TÂM +"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -77,22 +77,118 @@
             android:id="@+id/tvVn2000XY"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="monospace"
             android:text="X: ---.---   Y: ---.---"
             android:textColor="#FFFFFF"
-            android:textSize="15sp"
+            android:textSize="14.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvWgsAndAlt"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:fontFamily="monospace"
-            android:text="H: -- m | Sai số: -- m | Đang định vị GPS..."
+            android:text="H: -- m | Sai số: -- m | Chạm để copy tọa độ"
             android:textColor="#CFD8DC"
-            android:textSize="11sp" />
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <!-- Live Compass Widget (Top-Left below HUD) -->
+    <LinearLayout
+        android:id="@+id/compassCard"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_hud_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="7dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="9dp"
+        android:paddingBottom="4dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/hudCard">
+
+        <ImageView
+            android:id="@+id/ivCompassNeedle"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="La bàn"
+            android:src="@drawable/ic_compass_needle" />
+
+        <TextView
+            android:id="@+id/tvCompassDegree"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:fontFamily="monospace"
+            android:text="000° B"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Active Navigation / Stakeout Banner -->
+    <LinearLayout
+        android:id="@+id/navBanner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="66dp"
+        android:background="#EB0D47A1"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/compassCard">
+
+        <TextView
+            android:id="@+id/tvNavInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🧭 CHỈ ĐƯỜNG TỚI ĐÍCH: --- m"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnNavGoogleMaps"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:backgroundTint="#2E7D32"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Mở Google Maps"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <Button
+                android:id="@+id/btnNavStop"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#424242"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Dừng chỉ đường"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Active Tracking Banner -->
@@ -110,7 +206,7 @@
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/hudCard">
+        app:layout_constraintTop_toBottomOf="@+id/navBanner">
 
         <TextView
             android:id="@+id/tvTrackingStatus"
@@ -118,7 +214,7 @@
             android:layout_height="wrap_content"
             android:text="● ĐANG TRACKING: 0.0 m • 0 điểm"
             android:textColor="#FFFFFF"
-            android:textSize="13sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -131,52 +227,60 @@
                 android:id="@+id/btnPauseTrack"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="32dp"
                 android:backgroundTint="#33FFFFFF"
                 android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="2dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="Tạm dừng"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
+
+            <Button
+                android:id="@+id/btnTrackFollow"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="#1565C0"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Bám: BẬT"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
 
             <Button
                 android:id="@+id/btnStopSaveTrack"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
                 android:backgroundTint="#2E7D32"
                 android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="2dp"
-                android:text="Lưu &amp; Dừng"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="Lưu"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <Button
                 android:id="@+id/btnCancelTrack"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
                 android:backgroundTint="#424242"
                 android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="2dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="Hủy"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Active Measure Banner -->
+    <!-- Active Measure / Freehand Draw Banner -->
     <LinearLayout
         android:id="@+id/measureBanner"
         android:layout_width="0dp"
@@ -196,7 +300,7 @@
             android:id="@+id/tvMeasureInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="ĐO ĐẠC: Chạm bản đồ hoặc bấm + Tâm"
+            android:text="ĐO DÀI: Chạm bản đồ hoặc bấm + Tâm"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -211,20 +315,20 @@
                 android:id="@+id/btnMeasureAddCenter"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="30dp"
                 android:backgroundTint="#33FFFFFF"
                 android:minHeight="0dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="+ Tâm"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <Button
                 android:id="@+id/btnMeasureUndo"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="4dp"
                 android:backgroundTint="#33FFFFFF"
                 android:minHeight="0dp"
@@ -232,13 +336,13 @@
                 android:paddingEnd="8dp"
                 android:text="Lùi"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <Button
                 android:id="@+id/btnMeasureSave"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="4dp"
                 android:backgroundTint="#2E7D32"
                 android:minHeight="0dp"
@@ -246,13 +350,13 @@
                 android:paddingEnd="8dp"
                 android:text="Lưu"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <Button
                 android:id="@+id/btnMeasureClose"
                 style="?android:attr/buttonBarButtonStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="4dp"
                 android:backgroundTint="#424242"
                 android:minHeight="0dp"
@@ -260,17 +364,35 @@
                 android:paddingEnd="8dp"
                 android:text="Thoát"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Author Credit Badge (Bottom-Left above bottom bar) -->
+    <TextView
+        android:id="@+id/tvAuthorBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginBottom="6dp"
+        android:background="#B3101820"
+        android:paddingStart="7dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="7dp"
+        android:paddingBottom="2dp"
+        android:text="Made by Duy Phan • Phone: 0967.191.189"
+        android:textColor="#E0E0E0"
+        android:textSize="10sp"
+        app:layout_constraintBottom_toTopOf="@+id/bottomBar"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Right-side Floating Map Controls -->
     <LinearLayout
         android:id="@+id/rightControls"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="8dp"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constraintBottom_toTopOf="@+id/bottomBar"
@@ -278,61 +400,81 @@
 
         <ImageButton
             android:id="@+id/btnQuickCamera"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginBottom="8dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_fab_camera"
-            android:contentDescription="Chụp ảnh đóng dấu tọa độ"
-            android:padding="10dp"
+            android:contentDescription="Chụp ảnh tự lưu"
+            android:padding="9dp"
             android:src="@drawable/ic_camera" />
 
         <ImageButton
+            android:id="@+id/btnSearchCoord"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_fab_circle"
+            android:contentDescription="Tìm tọa độ và chỉ đường"
+            android:padding="9dp"
+            android:src="@drawable/ic_search" />
+
+        <ImageButton
+            android:id="@+id/btnView3D"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_fab_3d"
+            android:contentDescription="Xem địa hình 3D"
+            android:padding="9dp"
+            android:src="@drawable/ic_3d" />
+
+        <ImageButton
             android:id="@+id/btnMyLocation"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginBottom="7dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_fab_circle"
             android:contentDescription="Vị trí của tôi"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_my_location" />
 
         <ImageButton
             android:id="@+id/btnContourToggle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginBottom="7dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_fab_circle"
             android:contentDescription="Bật tắt đường đồng mức"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_contour" />
 
         <ImageButton
             android:id="@+id/btnMapLayers"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginBottom="7dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_fab_circle"
             android:contentDescription="Chọn nền bản đồ"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_layers" />
 
         <ImageButton
             android:id="@+id/btnOfflineDownload"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginBottom="7dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_fab_circle"
             android:contentDescription="Tải bản đồ Offline"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_download" />
 
         <ImageButton
             android:id="@+id/btnSettings"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="@drawable/bg_fab_circle"
             android:contentDescription="Cài đặt VN-2000"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_settings" />
     </LinearLayout>
 
@@ -340,7 +482,7 @@
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="0dp"
-        android:layout_height="62dp"
+        android:layout_height="60dp"
         android:background="@color/bar_bg"
         android:orientation="horizontal"
         android:paddingTop="4dp"
@@ -361,8 +503,8 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
                 android:contentDescription="Chấm điểm"
                 android:src="@drawable/ic_add_location" />
 
@@ -372,7 +514,7 @@
                 android:layout_marginTop="2dp"
                 android:text="Chấm điểm"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -387,8 +529,8 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
                 android:contentDescription="Tracking"
                 android:src="@drawable/ic_track" />
 
@@ -399,7 +541,7 @@
                 android:layout_marginTop="2dp"
                 android:text="Tracking"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -414,18 +556,18 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription="Đo đạc"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
+                android:contentDescription="Đo / Vẽ"
                 android:src="@drawable/ic_measure" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Đo đạc"
+                android:text="Đo / Vẽ"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -440,8 +582,8 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
                 android:contentDescription="Nhập Xuất"
                 android:src="@drawable/ic_import_export" />
 
@@ -451,7 +593,7 @@
                 android:layout_marginTop="2dp"
                 android:text="Nhập/Xuất"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -466,8 +608,8 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
                 android:contentDescription="Dữ liệu"
                 android:src="@drawable/ic_list" />
 
@@ -477,7 +619,7 @@
                 android:layout_marginTop="2dp"
                 android:text="Dữ liệu"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 

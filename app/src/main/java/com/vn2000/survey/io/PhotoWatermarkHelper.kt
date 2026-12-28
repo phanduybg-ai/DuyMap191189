@@ -122,14 +122,12 @@ object PhotoWatermarkHelper {
         val seqStr = String.format(Locale.US, "%03d", sequenceNum)
         val fileName = "${safePrefix}_${seqStr}_${stamp}.jpg"
 
-        // 1. Save into app external photos directory (for KMZ export & map popup)
         val photoDir = File(ctx.getExternalFilesDir(null), "photos").apply { if (!exists()) mkdirs() }
         val finalAppFile = File(photoDir, fileName)
         FileOutputStream(finalAppFile).use { fos ->
             mutableBmp.compress(Bitmap.CompressFormat.JPEG, 92, fos)
         }
 
-        // 2. Also export into Android Gallery (Pictures/VN2000Survey) so user can share directly on Zalo
         val savedGallery = saveToGallery(ctx, finalAppFile, fileName)
 
         mutableBmp.recycle()
@@ -145,7 +143,6 @@ object PhotoWatermarkHelper {
     }
 
     private fun decodeAndOrientBitmap(file: File): Bitmap {
-        // Cap max dimension around 2200px to avoid OOM on 50MP/108MP Android cameras while keeping crisp text
         val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, optsBounds)
         val maxDim = max(optsBounds.outWidth, optsBounds.outHeight)
@@ -226,7 +223,6 @@ object PhotoWatermarkHelper {
             this.textSize = textSize
         }
 
-        // Wrap lines cleanly to fit photo width
         val wrapped = mutableListOf<StyledLine>()
         for (item in rawItems) {
             paint.typeface = if (item.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
@@ -241,7 +237,6 @@ object PhotoWatermarkHelper {
         val boxTop = max(margin, h - margin - boxHeight)
         val rect = RectF(margin, boxTop, margin + maxBoxWidth, boxTop + boxHeight)
 
-        // Draw translucent dark background card + subtle border
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(178, 12, 18, 26)
             style = Paint.Style.FILL
@@ -255,7 +250,6 @@ object PhotoWatermarkHelper {
         canvas.drawRoundRect(rect, corner, corner, bgPaint)
         canvas.drawRoundRect(rect, corner, corner, borderPaint)
 
-        // Draw text lines with subtle shadow
         var y = boxTop + padY - fm.ascent
         for (line in wrapped) {
             paint.color = line.color

@@ -14,7 +14,6 @@ data class Vn2000Params(
     val scaleFactor: Double = 0.9999,
     val falseEasting: Double = 500000.0,
     val falseNorthing: Double = 0.0,
-    // Official Decision 05/2007/QD-BTNMT (VN-2000 -> WGS84, PROJ Position Vector)
     val dx: Double = -191.90441429,
     val dy: Double = -39.30318279,
     val dz: Double = -111.45032835,
@@ -22,7 +21,6 @@ data class Vn2000Params(
     val ryArcSec: Double = 0.01975479,
     val rzArcSec: Double = -0.00427372,
     val dsPpm: Double = 0.252906278,
-    // Standard Vietnam AutoCAD convention: DXF X = Y_VN2000 (Easting), DXF Y = X_VN2000 (Northing)
     val cadSwapXY: Boolean = true
 )
 
@@ -141,11 +139,7 @@ object Vn2000Projection {
         val sinLat = sin(lat)
         val cosLat = cos(lat)
         val n = A / sqrt(1.0 - E2 * sinLat * sinLat)
-        val h = if (abs(cosLat) > 1e-10) {
-            p / cosLat - n
-        } else {
-            abs(z) / abs(sinLat) - n * (1.0 - E2)
-        }
+        val h = if (abs(cosLat) > 1e-10) p / cosLat - n else abs(z) / abs(sinLat) - n * (1.0 - E2)
         return Triple(Math.toDegrees(lat), Math.toDegrees(lon), h)
     }
 
@@ -292,6 +286,21 @@ object Vn2000Projection {
         return 2.0 * r * asin(min(1.0, sqrt(a)))
     }
 
+    fun bearingDegrees(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val phi1 = Math.toRadians(lat1)
+        val phi2 = Math.toRadians(lat2)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val y = sin(dLon) * cos(phi2)
+        val x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(dLon)
+        return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
+    }
+
+    fun cardinalDirectionVi(deg: Double): String {
+        val dirs = arrayOf("B", "ĐB", "Đ", "ĐN", "N", "TN", "T", "TB")
+        val idx = (((deg % 360.0) + 360.0) % 360.0 + 22.5).toInt() / 45 % 8
+        return dirs[idx]
+    }
+
     fun polylineLengthVn2000(points: List<Wgs84Coord>, params: Vn2000Params): Double {
         if (points.size < 2) return 0.0
         var total = 0.0
@@ -300,6 +309,17 @@ object Vn2000Projection {
             val curr = wgs84ToVn2000(points[i].lat, points[i].lon, points[i].alt, params)
             total += hypot(curr.xNorthing - prev.xNorthing, curr.yEasting - prev.yEasting)
             prev = curr
+        }
+        return total
+    }
+
+    fun polygonPerimeterVn2000(points: List<Wgs84Coord>, params: Vn2000Params): Double {
+        if (points.size < 2) return 0.0
+        var total = polylineLengthVn2000(points, params)
+        if (points.size >= 3) {
+            val first = wgs84ToVn2000(points.first().lat, points.first().lon, points.first().alt, params)
+            val last = wgs84ToVn2000(points.last().lat, points.last().lon, points.last().alt, params)
+            total += hypot(first.xNorthing - last.xNorthing, first.yEasting - last.yEasting)
         }
         return total
     }
